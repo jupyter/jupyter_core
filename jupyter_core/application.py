@@ -146,7 +146,7 @@ class JupyterApp(Application):
                 prompt = f"Overwrite {config_file!r} with default config? [y/N]"
                 try:
                     return input(prompt).lower() or "n"
-                except KeyboardInterrupt:
+                except (KeyboardInterrupt, EOFError):
                     print("")  # empty line
                     return "n"
 

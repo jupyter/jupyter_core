@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import os
 import shutil
 import sys
@@ -70,6 +71,22 @@ def test_generate_config():
         app.start()
 
     assert os.path.exists(os.path.join(td, "dummy_app_config.py"))
+
+
+def test_generate_config_eof(tmp_path):
+    """--generate-config treats a closed stdin as "no", like Ctrl-C"""
+    app = DummyApp(config_dir=str(tmp_path))
+    app.initialize(["--generate-config"])
+    target = tmp_path / "dummy_app_config.py"
+
+    with pytest.raises(NoStart):
+        app.start()
+    written = target.read_text(encoding="utf-8")
+
+    with patch.object(sys, "stdin", io.StringIO("")), pytest.raises(NoStart):
+        app.start()
+
+    assert target.read_text(encoding="utf-8") == written
 
 
 def test_load_config():
