@@ -245,6 +245,12 @@ else:  # noqa: PLR5501
 ENV_JUPYTER_PATH: list[str] = [str(Path(sys.prefix, "share", "jupyter"))]
 
 
+def _strip_trailing_separators(path: str) -> str:
+    """Trim trailing separators while preserving absolute roots."""
+    drive, tail = os.path.splitdrive(path)
+    return drive + (tail.rstrip(os.sep) or tail)
+
+
 def jupyter_path(*subdirs: str) -> list[str]:
     """Return a list of directories to search for data files.
 
@@ -292,7 +298,9 @@ def jupyter_path(*subdirs: str) -> list[str]:
 
     # highest priority is explicit environment variable
     if os.environ.get("JUPYTER_PATH"):
-        paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_PATH"].split(os.pathsep))
+        paths.extend(
+            _strip_trailing_separators(p) for p in os.environ["JUPYTER_PATH"].split(os.pathsep)
+        )
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
     user = [jupyter_data_dir()]
@@ -393,7 +401,10 @@ def jupyter_config_path() -> list[str]:
 
     # highest priority is explicit environment variable
     if os.environ.get("JUPYTER_CONFIG_PATH"):
-        paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_CONFIG_PATH"].split(os.pathsep))
+        paths.extend(
+            _strip_trailing_separators(p)
+            for p in os.environ["JUPYTER_CONFIG_PATH"].split(os.pathsep)
+        )
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
     user = [jupyter_config_dir()]

@@ -320,8 +320,10 @@ def test_jupyter_path_prefer_env():
 
 
 def test_jupyter_path_env():
+    root = Path.cwd().anchor
     path_env = os.pathsep.join(
         [
+            root,
             pjoin("foo", "bar"),
             pjoin("bar", "baz", ""),  # trailing /
         ]
@@ -329,7 +331,8 @@ def test_jupyter_path_env():
 
     with patch.dict("os.environ", {"JUPYTER_PATH": path_env}):
         path = jupyter_path()
-    assert path[:2] == [pjoin("foo", "bar"), pjoin("bar", "baz")]
+        assert jupyter_path("kernels")[0] == pjoin(root, "kernels")
+    assert path[:3] == [root, pjoin("foo", "bar"), pjoin("bar", "baz")]
 
 
 def test_jupyter_path_sys_prefix():
@@ -388,8 +391,10 @@ def test_jupyter_config_path_prefer_env():
 
 
 def test_jupyter_config_path_env():
+    root = Path.cwd().anchor
     path_env = os.pathsep.join(
         [
+            root,
             pjoin("foo", "bar"),
             pjoin("bar", "baz", ""),  # trailing /
         ]
@@ -397,7 +402,7 @@ def test_jupyter_config_path_env():
 
     with patch.dict("os.environ", {"JUPYTER_CONFIG_PATH": path_env}):
         path = jupyter_config_path()
-    assert path[:2] == [pjoin("foo", "bar"), pjoin("bar", "baz")]
+    assert path[:3] == [root, pjoin("foo", "bar"), pjoin("bar", "baz")]
 
 
 def test_jupyter_config_path_duplicate_sys_env():
