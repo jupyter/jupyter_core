@@ -8,8 +8,9 @@ from tempfile import mkdtemp
 from unittest.mock import patch
 
 import pytest
-from traitlets import Integer
+from traitlets import Integer, TraitError
 
+from jupyter_core import paths
 from jupyter_core.application import JupyterApp, JupyterAsyncApp, NoStart
 from jupyter_core.utils import ensure_event_loop
 
@@ -104,6 +105,70 @@ def test_load_config_no_cwd():
 
     shutil.rmtree(config_dir)
     shutil.rmtree(wd)
+
+
+@pytest.mark.parametrize(
+    "config_source",
+    [
+        "default",
+        "constructor",
+        "assignment",
+        "same-value-assignment",
+        "cached-default",
+        "rolled-back-assignment",
+        "config-path",
+        "file",
+    ],
+)
+def test_load_config_without_user_paths(monkeypatch, tmp_path, config_source):
+    user_dir = tmp_path / "user"
+    user_dir.mkdir()
+    (user_dir / "jupyter_config.py").write_text("c.DummyApp.m = 1", encoding="utf-8")
+    app_config = user_dir / "dummy_app_config.py"
+    app_config.write_text("c.DummyApp.n = 2", encoding="utf-8")
+    monkeypatch.delenv("JUPYTER_NO_CONFIG", raising=False)
+    monkeypatch.delenv("JUPYTER_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("JUPYTER_CONFIG_DIR", str(user_dir))
+    monkeypatch.setattr(paths, "ENABLE_USER_PATHS", False)
+
+    if config_source == "constructor":
+        app = DummyApp(config_dir=str(user_dir))
+        assert app.trait_defaults("config_dir") == str(user_dir)
+    elif config_source == "file":
+        app = DummyApp(config_file=str(app_config))
+    elif config_source == "config-path":
+        monkeypatch.setenv("JUPYTER_CONFIG_PATH", str(user_dir))
+        app = DummyApp()
+    else:
+        app = DummyApp()
+        assert app.config_dir == str(user_dir)
+        if config_source == "assignment":
+            with app.hold_trait_notifications():
+                app.config_dir = str(tmp_path / "other")
+                app.config_dir = str(user_dir)
+        elif config_source == "same-value-assignment":
+            app.config_dir = str(user_dir)
+        elif config_source == "cached-default":
+            monkeypatch.setenv("JUPYTER_CONFIG_DIR", str(tmp_path / "other"))
+        elif config_source == "rolled-back-assignment":
+            with pytest.raises(TraitError, match="an int"), app.hold_trait_notifications():  # noqa: PT012
+                app.config_dir = str(tmp_path / "other")
+                app.m = "invalid"
+
+    app.load_config_file(suppress_errors=False)
+    if config_source in {"constructor", "assignment", "config-path"}:
+        assert (app.m, app.n) == (1, 2)
+    elif config_source == "file":
+        assert (app.m, app.n) == (0, 2)
+    else:
+        assert (app.m, app.n) == (0, 0)
+
+    if config_source == "rolled-back-assignment":
+        with app.hold_trait_notifications():
+            app.config_dir = str(tmp_path / "other")
+            app.config_dir = str(user_dir)
+        app.load_config_file(suppress_errors=False)
+        assert (app.m, app.n) == (1, 2)
 
 
 def test_load_bad_config():

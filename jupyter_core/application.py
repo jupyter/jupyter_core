@@ -20,6 +20,7 @@ from traitlets import Bool, List, Unicode, observe
 from traitlets.config.application import Application, catch_config_error
 from traitlets.config.loader import ConfigFileNotFound
 
+from . import paths
 from .paths import (
     allow_insecure_writes,
     issue_insecure_write_warning,
@@ -85,16 +86,28 @@ class JupyterApp(Application):
         return jupyter_path()
 
     config_dir = Unicode()
+    _implicit_config_dir: str | None = None
 
     def _config_dir_default(self) -> str:
-        return jupyter_config_dir()
+        config_dir = jupyter_config_dir()
+        # An explicit application can also query its trait default.
+        if not self.trait_has_value("config_dir"):
+            self._implicit_config_dir = config_dir
+        return config_dir
+
+    @observe("config_dir")
+    def _forget_implicit_config_dir(self, _change: t.Any) -> None:
+        self._implicit_config_dir = None
 
     @property
     def config_file_paths(self) -> list[str]:
         path = jupyter_config_path()
-        if self.config_dir not in path:
-            # Insert config dir as first item.
-            path.insert(0, self.config_dir)
+        config_dir = self.config_dir
+        if config_dir not in path and (
+            paths.ENABLE_USER_PATHS or config_dir != self._implicit_config_dir
+        ):
+            # Insert an application-specific config dir as first item.
+            path.insert(0, config_dir)
         return path
 
     data_dir = Unicode()
