@@ -24,6 +24,9 @@ import platformdirs
 
 pjoin = os.path.join
 
+#: Include per-user directories in the Jupyter data and config search paths.
+ENABLE_USER_PATHS = True
+
 # Capitalize Jupyter in paths only on Windows and MacOS (when not in Homebrew)
 _is_apple_silicon_homebrew = sys.platform == "darwin" and sys.prefix.startswith("/opt/homebrew")
 if sys.platform == "win32" or (sys.platform == "darwin" and not _is_apple_silicon_homebrew):
@@ -268,6 +271,9 @@ def jupyter_path(*subdirs: str) -> list[str]:
     If the Python site.ENABLE_USER_SITE variable is True, we also add the
     appropriate Python user site subdirectory to the user-level directories.
 
+    Setting :data:`ENABLE_USER_PATHS` to False omits per-user directories and
+    user-site directories from the search path.
+
     Finally, system-wide directories, such as `/usr/local/share/jupyter` are searched.
 
     If ``*subdirs`` are given, that subdirectory will be added to each element.
@@ -295,17 +301,19 @@ def jupyter_path(*subdirs: str) -> list[str]:
         paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_PATH"].split(os.pathsep))
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
-    user = [jupyter_data_dir()]
-    if site.ENABLE_USER_SITE:
-        # Check if site.getuserbase() exists to be compatible with virtualenv,
-        # which often does not have this method.
-        userbase: str | None
-        userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
+    user = []
+    if ENABLE_USER_PATHS:
+        user.append(jupyter_data_dir())
+        if site.ENABLE_USER_SITE:
+            # Check if site.getuserbase() exists to be compatible with virtualenv,
+            # which often does not have this method.
+            userbase: str | None
+            userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
 
-        if userbase:
-            userdir = str(Path(userbase, "share", "jupyter"))
-            if userdir not in user:
-                user.append(userdir)
+            if userbase:
+                userdir = str(Path(userbase, "share", "jupyter"))
+                if userdir not in user:
+                    user.append(userdir)
 
     # Windows usually doesn't have a 'system' prefix,
     # so 'system' and 'env' are the same
@@ -370,6 +378,9 @@ def jupyter_config_path() -> list[str]:
     If the Python site.ENABLE_USER_SITE variable is True, we also add the
     appropriate Python user site subdirectory to the user-level directories.
 
+    Setting :data:`ENABLE_USER_PATHS` to False omits per-user directories and
+    user-site directories from the search path.
+
     Finally, system-wide directories such as `/usr/local/etc/jupyter` are searched.
 
 
@@ -396,17 +407,19 @@ def jupyter_config_path() -> list[str]:
         paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_CONFIG_PATH"].split(os.pathsep))
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
-    user = [jupyter_config_dir()]
-    if site.ENABLE_USER_SITE:
-        userbase: str | None
-        # Check if site.getuserbase() exists to be compatible with virtualenv,
-        # which often does not have this method.
-        userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
+    user = []
+    if ENABLE_USER_PATHS:
+        user.append(jupyter_config_dir())
+        if site.ENABLE_USER_SITE:
+            userbase: str | None
+            # Check if site.getuserbase() exists to be compatible with virtualenv,
+            # which often does not have this method.
+            userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
 
-        if userbase:
-            userdir = str(Path(userbase, "etc", "jupyter"))
-            if userdir not in user:
-                user.append(userdir)
+            if userbase:
+                userdir = str(Path(userbase, "etc", "jupyter"))
+                if userdir not in user:
+                    user.append(userdir)
 
     # Windows usually doesn't have a 'system' prefix,
     # so 'system' and 'env' are the same

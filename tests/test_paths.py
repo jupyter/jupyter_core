@@ -408,6 +408,56 @@ def test_jupyter_config_path_duplicate_sys_env():
         assert config_path.count(path) == 1
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        (
+            jupyter_path,
+            "JUPYTER_PATH",
+            "JUPYTER_DATA_DIR",
+            "ENV_JUPYTER_PATH",
+            "SYSTEM_JUPYTER_PATH",
+            "share",
+        ),
+        (
+            jupyter_config_path,
+            "JUPYTER_CONFIG_PATH",
+            "JUPYTER_CONFIG_DIR",
+            "ENV_CONFIG_PATH",
+            "SYSTEM_CONFIG_PATH",
+            "etc",
+        ),
+    ],
+    ids=["data", "config"],
+)
+@pytest.mark.parametrize("preference", ["yes", "no"])
+def test_exclude_user_search_paths(monkeypatch, tmp_path, case, preference):
+    get_paths, search_var, user_var, env_attr, system_attr, site_subdir = case
+    explicit = str(tmp_path / "explicit")
+    env = str(tmp_path / "environment")
+    system = str(tmp_path / "system")
+    user = str(tmp_path / "user")
+    user_base = tmp_path / "user-base"
+    user_site = str(user_base / site_subdir / "jupyter")
+
+    monkeypatch.setenv(search_var, explicit)
+    monkeypatch.setenv(user_var, user)
+    monkeypatch.setenv("JUPYTER_PREFER_ENV_PATH", preference)
+    monkeypatch.setattr(paths, env_attr, [env])
+    monkeypatch.setattr(paths, system_attr, [system])
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(site, "getuserbase", lambda: str(user_base))
+
+    if preference == "yes":
+        assert get_paths() == [explicit, env, user, user_site, system]
+    else:
+        assert get_paths() == [explicit, user, user_site, env, system]
+
+    monkeypatch.setattr(paths, "ENABLE_USER_PATHS", False, raising=False)
+
+    assert get_paths() == [explicit, env, system]
+
+
 def test_prefer_environment_over_user():
     with prefer_env:
         assert prefer_environment_over_user() is True
