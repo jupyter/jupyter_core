@@ -30,17 +30,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Oldest, newest and newest free-threaded on every OS...
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.12", "3.13", "3.14", "3.14t"]
+        python-version: ["3.10", "3.15", "3.15t"]
+        # ...and every version in between on Ubuntu only.
         include:
-          - os: windows-latest
-            python-version: "3.10"
           - os: ubuntu-latest
             python-version: "3.11"
           - os: ubuntu-latest
-            python-version: "pypy-3.10"
-          - os: macos-latest
-            python-version: "3.10"
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: ubuntu-latest
+            python-version: "3.14"
+          - os: ubuntu-latest
+            python-version: "3.14t"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -48,6 +52,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
           cache: pip
 
       - name: install hatch
