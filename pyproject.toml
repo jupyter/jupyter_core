@@ -165,7 +165,8 @@ extend-select = [
   "C4",          # flake8-comprehensions
   "EM",          # flake8-errmsg
   "ICN",         # flake8-import-conventions
-  "G",           # flake8-logging-format
+  "G",           # flake8-logging-format: no f-string/%/format/+ in log calls, use log(msg, *args)
+  "LOG",         # flake8-logging
   "PGH",         # pygrep-hooks
   "PIE",         # flake8-pie
   "PL",          # pylint
