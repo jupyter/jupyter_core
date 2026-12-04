@@ -625,8 +625,7 @@ def test_insecure_write_warning():
         issue_insecure_write_warning()
 
 
-# Patching sys.platform can't fake macOS on Windows: paths.py branches on os.name.
-@pytest.mark.skipif(sys.platform == "win32", reason="does not run on windows")
+@macos
 @pytest.mark.parametrize(
     ("prefix", "expect_homebrew"),
     [
