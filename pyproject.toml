@@ -194,6 +194,9 @@ ignore = [
   "SIM105", # Use `contextlib.suppress(...)`
   "SIM108", # Use ternary operator
   "UP007",  # Use `X | Y` for type annotations"
+  # Enabled by default in ruff 0.17; TODO: address in a follow-up
+  "BLE001", # Do not catch blind exception: `Exception`
+  "TRY002", # Create your own exception
 ]
 isort.required-imports = ["from __future__ import annotations"]
 
