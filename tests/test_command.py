@@ -111,7 +111,7 @@ def test_paths_json():
     output = get_jupyter_output(["--paths", "--json"])
     data = json.loads(output)
     assert sorted(data) == ["config", "data", "runtime"]
-    for _, path in data.items():
+    for path in data.values():
         assert isinstance(path, list)
 
 
