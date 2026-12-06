@@ -72,6 +72,7 @@ def setup_function():
         "JUPYTER_CONFIG_PATH",
         "JUPYTER_DATA_DIR",
         "JUPYTER_NO_CONFIG",
+        "JUPYTER_NO_SYSTEM_CONFIG_PATH",
         "JUPYTER_PATH",
         "JUPYTER_PLATFORM_DIRS",
         "JUPYTER_RUNTIME_DIR",
@@ -406,6 +407,35 @@ def test_jupyter_config_path_duplicate_sys_env():
         config_path = jupyter_config_path()
     for path in paths.ENV_CONFIG_PATH:
         assert config_path.count(path) == 1
+
+
+@pytest.mark.parametrize("value", [None, "0", "1"])
+def test_jupyter_config_path_no_system(monkeypatch, value):
+    monkeypatch.setenv("JUPYTER_CONFIG_PATH", "explicit")
+    monkeypatch.setenv("JUPYTER_CONFIG_DIR", "user")
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", False)
+    monkeypatch.setattr(paths, "ENV_CONFIG_PATH", ["env"])
+    monkeypatch.setattr(paths, "SYSTEM_CONFIG_PATH", ["system", "env"])
+    monkeypatch.setattr(paths, "SYSTEM_JUPYTER_PATH", ["system-data"])
+    data_path = jupyter_path()
+
+    if value is not None:
+        monkeypatch.setenv("JUPYTER_NO_SYSTEM_CONFIG_PATH", value)
+
+    expected = (
+        ["explicit", "user", "env"] if value == "1" else ["explicit", "user", "system", "env"]
+    )
+    assert jupyter_config_path() == expected
+    assert jupyter_path() == data_path
+
+
+def test_jupyter_config_path_no_config_precedence(monkeypatch, tmp_path):
+    monkeypatch.setenv("JUPYTER_NO_CONFIG", "1")
+    monkeypatch.setenv("JUPYTER_NO_SYSTEM_CONFIG_PATH", "1")
+    monkeypatch.setenv("JUPYTER_CONFIG_PATH", "explicit")
+    monkeypatch.setattr(paths, "_dtemps", {"jupyter-clean-cfg": str(tmp_path)})
+
+    assert jupyter_config_path() == [str(tmp_path)]
 
 
 def test_prefer_environment_over_user():
