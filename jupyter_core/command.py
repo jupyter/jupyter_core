@@ -83,7 +83,7 @@ def jupyter_parser() -> JupyterParser:
 def list_subcommands() -> list[str]:
     """List all jupyter subcommands
 
-    searches PATH for `jupyter-name`
+    Searches PATH for executable `jupyter-name` commands.
 
     Returns a list of jupyter's subcommand names, without the `jupyter-` prefix.
     Nested children (e.g. jupyter-sub-subsub) are not included.
@@ -101,7 +101,8 @@ def list_subcommands() -> list[str]:
                 if sys.platform.startswith("win"):
                     # remove file-extension on Windows
                     name = path.stem
-                subcommand_tuples.add(tuple(name.split("-")[1:]))
+                if which(name, path=str(path.parent)) is not None:
+                    subcommand_tuples.add(tuple(name.split("-")[1:]))
     # build a set of subcommand strings, excluding subcommands whose parents are defined
     subcommands = set()
     # Only include `jupyter-foo-bar` if `jupyter-foo` is not already present
