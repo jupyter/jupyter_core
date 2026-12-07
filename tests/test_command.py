@@ -145,6 +145,26 @@ def test_help():
     assert "--help" in output
 
 
+def test_help_lists_runnable_subcommands(tmp_path, monkeypatch):
+    suffix = ".cmd" if sys.platform == "win32" else ""
+    (tmp_path / f"jupyter-test-tool{suffix}").mkdir()
+    notes = tmp_path / "jupyter-test-notes.txt"
+    notes.touch()
+    command = tmp_path / f"jupyter-test-tool-child{suffix}"
+    command.write_text("@echo off\n" if suffix else "#!/bin/sh\n", encoding="utf-8")
+    command.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    if sys.platform == "win32":
+        monkeypatch.setenv("PATHEXT", ".CMD")
+
+    output = get_jupyter_output("--help")
+    commands = output.partition("Available subcommands:")[2].split()
+    assert "test-tool-child" in commands
+    assert "test-tool" not in commands
+    assert "test-notes" not in commands
+    assert "test-notes.txt" not in commands
+
+
 def test_subcommand_not_found():
     with pytest.raises(CalledProcessError) as excinfo:
         get_jupyter_output("nonexistant-subcommand")
@@ -154,22 +174,24 @@ def test_subcommand_not_found():
 
 @patch.object(sys, "argv", [__file__, *sys.argv[1:]])
 def test_subcommand_list(tmpdir):
+    suffix = ".cmd" if sys.platform == "win32" else ""
     a = tmpdir.mkdir("a")
     for cmd in ("jupyter-foo-bar", "jupyter-xyz", "jupyter-babel-fish"):
-        a.join(cmd).write("")
+        a.join(cmd + suffix).ensure().chmod(0o700)
     b = tmpdir.mkdir("b")
     for cmd in ("jupyter-foo", "jupyterstuff", "jupyter-yo-eyropa-ganymyde-callysto"):
-        b.join(cmd).write("")
+        b.join(cmd + suffix).ensure().chmod(0o700)
     c = tmpdir.mkdir("c")
     for cmd in ("jupyter-baz", "jupyter-bop"):
-        c.join(cmd).write("")
+        c.join(cmd + suffix).ensure().chmod(0o700)
 
     path = os.pathsep.join(map(str, [a, b]))
 
     def get_path(dummy):
         return str(c)
 
-    with patch.object(sysconfig, "get_path", get_path), patch.dict("os.environ", {"PATH": path}):
+    env = {"PATH": path, "PATHEXT": ".CMD"}
+    with patch.object(sysconfig, "get_path", get_path), patch.dict("os.environ", env):
         subcommands = list_subcommands()
         assert subcommands == [
             "babel-fish",
