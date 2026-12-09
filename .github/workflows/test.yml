@@ -55,14 +55,13 @@ jobs:
           allow-prereleases: true
           cache: pip
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
       - name: install hatch
         run: |
-          pip install --upgrade pip pipx
-          if [[ "${{ matrix.python-version }}" == "3.8" ]]; then
-            PIPX_HOME=$HOME/.pipx_home
-            mkdir $PIPX_HOME
-          fi
-          pipx install hatch
+          uv tool install hatch --python "$(which python)"
 
       - name: Test
         run: |
@@ -95,6 +94,7 @@ jobs:
           persist-credentials: false
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
         with:
+          python_package_manager: "uv pip"
           dependency_type: minimum
           python_version: "3.10"
       - name: Run the unit tests
@@ -111,6 +111,7 @@ jobs:
           persist-credentials: false
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
         with:
+          python_package_manager: "uv pip"
           dependency_type: pre
       - name: Run the tests
         run: |
@@ -124,6 +125,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
+        with:
+          python_package_manager: "uv pip"
       - name: Build API docs
         run: |
           hatch run docs:api
@@ -143,13 +146,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
+        with:
+          python_package_manager: "uv pip"
       - name: Run Linters
         run: |
           hatch run typing:test
           hatch run lint:build
           hatch run typing:test
-          pipx run interrogate -v .
-          pipx run doc8 --max-line-length=200
+          uvx interrogate -v .
+          uvx doc8 --max-line-length=200
 
   make_sdist:
     name: Make SDist
@@ -160,6 +165,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
+        with:
+          python_package_manager: "uv pip"
       - uses: jupyterlab/maintainer-tools/.github/actions/make-sdist@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
 
   test_sdist:
@@ -169,6 +176,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
+        with:
+          python_package_manager: "uv pip"
       - uses: jupyterlab/maintainer-tools/.github/actions/test-sdist@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
 
   check_release:
@@ -180,6 +189,8 @@ jobs:
           persist-credentials: false
       - name: Base Setup
         uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
+        with:
+          python_package_manager: "uv pip"
       - name: Install Dependencies
         run: |
           pip install -e .
@@ -197,6 +208,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
+        with:
+          python_package_manager: "uv pip"
       - uses: jupyterlab/maintainer-tools/.github/actions/check-links@b9d5c28489f8b460cef48868f303b97c20f8fe1b # v1.1.2
 
   tests_check: # This job does nothing and is only used for the branch protection
