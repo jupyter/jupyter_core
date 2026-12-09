@@ -471,7 +471,7 @@ def is_file_hidden_win(abs_path: str | Path, stat_res: Any | None = None) -> boo
     try:
         if (
             stat_res.st_file_attributes  # type:ignore[union-attr]
-            & stat.FILE_ATTRIBUTE_HIDDEN  # type:ignore[attr-defined]
+            & stat.FILE_ATTRIBUTE_HIDDEN
         ):
             return True
     except AttributeError:
