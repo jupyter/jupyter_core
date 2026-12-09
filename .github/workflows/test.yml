@@ -61,7 +61,7 @@ jobs:
 
       - name: install hatch
         run: |
-          uv tool install hatch --python "$(which python)"
+          uv tool install hatch --python "$(python -c 'import sys; print(sys.executable)')"
 
       - name: Test
         run: |
