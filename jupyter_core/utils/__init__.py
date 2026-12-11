@@ -130,6 +130,26 @@ class _TaskRunner:
 
 _runner_map: dict[str, _TaskRunner] = {}
 _loop: ContextVar[asyncio.AbstractEventLoop | None] = ContextVar("_loop", default=None)
+_loop_policy: ContextVar[Any] = ContextVar("_loop_policy", default=None)
+
+
+def _get_event_loop_policy() -> Any:
+    """Return the active asyncio event loop policy, or None if unavailable."""
+    get_policy = getattr(asyncio, "get_event_loop_policy", None)
+    if get_policy is None:
+        return None
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            category=DeprecationWarning,
+            message=".*get_event_loop_policy.*",
+        )
+        return get_policy()
+
+
+def _get_cached_event_loop() -> asyncio.AbstractEventLoop | None:
+    """Return the cached event loop for the current context, if any."""
+    return _loop.get()
 
 
 def run_sync(coro: Callable[..., Awaitable[T]]) -> Callable[..., T]:
@@ -175,29 +195,26 @@ def run_sync(coro: Callable[..., Awaitable[T]]) -> Callable[..., T]:
 
 
 def ensure_event_loop(prefer_selector_loop: bool = False) -> asyncio.AbstractEventLoop:
+    """Return the event loop for the current context, creating one if needed."""
     # Get the loop for this thread, or create a new one.
+    policy = _get_event_loop_policy()
     loop = _loop.get()
-    if loop is not None and not loop.is_closed():
-        return loop
+    if loop is not None and not loop.is_closed() and _loop_policy.get() is policy:
+        if sys.platform == "win32" and prefer_selector_loop:
+            if isinstance(loop, asyncio.SelectorEventLoop):
+                return loop
+        else:
+            return loop
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         if sys.platform == "win32" and prefer_selector_loop:
-            if (3, 14) <= sys.version_info < (3, 15):
-                # ignore deprecation only for 3.14 and revisit later.
-                with warnings.catch_warnings():
-                    warnings.filterwarnings(
-                        "ignore",
-                        category=DeprecationWarning,
-                        message=".*WindowsSelectorEventLoopPolicy.*",
-                    )
-                    loop = asyncio.WindowsSelectorEventLoopPolicy().new_event_loop()
-            else:
-                loop = asyncio.WindowsSelectorEventLoopPolicy().new_event_loop()
+            loop = asyncio.SelectorEventLoop()
         else:
             loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
     _loop.set(loop)
+    _loop_policy.set(policy)
     return loop
 
 

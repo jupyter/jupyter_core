@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import sys
 import tempfile
+import warnings
 
 import pytest
 
@@ -91,3 +93,55 @@ def test_ensure_event_loop():
 
     inner_sync = run_sync(inner)
     assert inner_sync() == loop
+
+
+@pytest.mark.skipif(
+    not hasattr(asyncio, "set_event_loop_policy"),
+    reason="asyncio event loop policy API removed",
+)
+def test_ensure_event_loop_respects_policy_change():
+    class CustomPolicy(asyncio.DefaultEventLoopPolicy):
+        pass
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=DeprecationWarning)
+        old_policy = asyncio.get_event_loop_policy()
+
+    loop1 = ensure_event_loop()
+    loop2 = None
+    try:
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=DeprecationWarning)
+            asyncio.set_event_loop_policy(CustomPolicy())
+
+        loop2 = ensure_event_loop()
+        assert loop2 is not loop1
+
+        async def inner():
+            return asyncio.get_running_loop()
+
+        assert run_sync(inner)() is loop2
+    finally:
+        if loop2 is not None and not loop2.is_closed():
+            loop2.close()
+        if not loop1.is_closed():
+            loop1.close()
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=DeprecationWarning)
+            asyncio.set_event_loop_policy(old_policy)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows-only test")
+def test_ensure_event_loop_prefer_selector_loop_on_windows():
+    loop1 = ensure_event_loop()
+    loop2 = None
+    try:
+        loop2 = ensure_event_loop(prefer_selector_loop=True)
+        assert isinstance(loop2, asyncio.SelectorEventLoop)
+        # Subsequent calls without prefer_selector_loop keep reusing the selector loop.
+        assert ensure_event_loop() is loop2
+    finally:
+        if loop2 is not None and not loop2.is_closed():
+            loop2.close()
+        if not loop1.is_closed():
+            loop1.close()
