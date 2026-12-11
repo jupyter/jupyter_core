@@ -29,7 +29,7 @@ from .paths import (
     jupyter_path,
     jupyter_runtime_dir,
 )
-from .utils import ensure_dir_exists, ensure_event_loop
+from .utils import _get_cached_event_loop, ensure_dir_exists, ensure_event_loop
 
 # mypy: disable-error-code="no-untyped-call"
 
@@ -275,16 +275,22 @@ class JupyterApp(Application):
             self.write_default_config()
             raise NoStart()
 
+    # Set to True for tornado-based apps.
+    _prefer_selector_loop = False
+
     @classmethod
     def launch_instance(cls, argv: t.Any = None, **kwargs: t.Any) -> None:
         """Launch an instance of a Jupyter Application"""
         # Ensure an event loop is set before any other code runs.
-        loop = ensure_event_loop()
+        loop = ensure_event_loop(cls._prefer_selector_loop)
         try:
             super().launch_instance(argv=argv, **kwargs)
         except NoStart:
             return
+        current_loop = _get_cached_event_loop()
         loop.close()
+        if current_loop is not None and current_loop is not loop and not current_loop.is_running():
+            current_loop.close()
 
 
 class JupyterAsyncApp(JupyterApp):
@@ -292,9 +298,6 @@ class JupyterAsyncApp(JupyterApp):
 
     name = "jupyter_async"  # override in subclasses
     description = "An Async Jupyter Application"
-
-    # Set to True for tornado-based apps.
-    _prefer_selector_loop = False
 
     async def initialize_async(self, argv: t.Any = None) -> None:
         """Initialize the application asynchronoously."""

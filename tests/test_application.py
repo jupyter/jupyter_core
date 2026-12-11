@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 import sys
+import warnings
 from tempfile import mkdtemp
 from unittest.mock import patch
 
@@ -11,7 +12,7 @@ import pytest
 from traitlets import Integer
 
 from jupyter_core.application import JupyterApp, JupyterAsyncApp, NoStart
-from jupyter_core.utils import ensure_event_loop
+from jupyter_core.utils import ensure_event_loop, run_sync
 
 pjoin = os.path.join
 
@@ -186,3 +187,72 @@ def test_async_tornado_app():
     app = AsyncApp.instance()
     assert app._prefer_selector_loop is True
     AsyncTornadoApp.clear_instance()
+
+
+@pytest.mark.skipif(
+    not hasattr(asyncio, "set_event_loop_policy"),
+    reason="asyncio event loop policy API removed",
+)
+def test_jupyter_app_policy_change_in_initialize():
+    if sys.platform == "win32":
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=DeprecationWarning)
+            new_policy = asyncio.WindowsSelectorEventLoopPolicy()
+    else:
+
+        class CustomPolicy(asyncio.DefaultEventLoopPolicy):
+            pass
+
+        new_policy = CustomPolicy()
+
+    class PolicySwitchingApp(JupyterApp):
+        def initialize(self, argv=None):
+            self.initial_loop = ensure_event_loop()
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=DeprecationWarning)
+                asyncio.set_event_loop_policy(new_policy)
+            super().initialize(argv)
+
+        def start(self):
+            async def _inner():
+                return asyncio.get_running_loop()
+
+            self.running_loop = run_sync(_inner)()
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=DeprecationWarning)
+        old_policy = asyncio.get_event_loop_policy()
+
+    try:
+        PolicySwitchingApp.launch_instance([])
+        app = PolicySwitchingApp.instance()
+        assert app.running_loop is not app.initial_loop
+        if sys.platform == "win32":
+            assert isinstance(app.running_loop, asyncio.SelectorEventLoop)
+        assert app.initial_loop.is_closed()
+        assert app.running_loop.is_closed()
+    finally:
+        PolicySwitchingApp.clear_instance()
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=DeprecationWarning)
+            asyncio.set_event_loop_policy(old_policy)
+
+
+def test_sync_app_prefer_selector_loop():
+    class SyncSelectorApp(JupyterApp):
+        _prefer_selector_loop = True
+
+        def start(self):
+            async def _inner():
+                return asyncio.get_running_loop()
+
+            self.running_loop = run_sync(_inner)()
+
+    try:
+        SyncSelectorApp.launch_instance([])
+        app = SyncSelectorApp.instance()
+        if sys.platform == "win32":
+            assert isinstance(app.running_loop, asyncio.SelectorEventLoop)
+        assert app.running_loop.is_closed()
+    finally:
+        SyncSelectorApp.clear_instance()
