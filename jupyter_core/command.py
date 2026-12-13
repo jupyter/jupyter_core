@@ -261,7 +261,7 @@ def main() -> None:
                         version = __version__
                     else:
                         mod = __import__(package)
-                        version = mod.__version__
+                        version = getattr(mod, "__version__", "unknown")
                 except ImportError:
                     version = "not installed"
                 print(f"{package:<17}:", version)
