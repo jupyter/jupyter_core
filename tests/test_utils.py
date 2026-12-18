@@ -12,6 +12,7 @@ import threading
 import pytest
 
 from jupyter_core.utils import (
+    _runner_map,
     deprecation,
     ensure_async,
     ensure_dir_exists,
@@ -96,7 +97,6 @@ def test_ensure_event_loop():
 
 def test_run_sync_recovers_from_dead_runner():
     """A runner whose background loop died is replaced instead of failing forever."""
-    from jupyter_core.utils import _runner_map
 
     async def f():
         return 1
