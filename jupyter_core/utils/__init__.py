@@ -120,7 +120,14 @@ class _TaskRunner:
         """Synchronously run a coroutine on a background thread."""
         with self.__lock:
             name = f"{threading.current_thread().name} - runner"
-            if self.__io_loop is None:
+            # Recreate the loop if it died (e.g. the runner thread crashed),
+            # otherwise every later call would fail with "Event loop is closed".
+            if (
+                self.__io_loop is None
+                or self.__io_loop.is_closed()
+                or self.__runner_thread is None
+                or not self.__runner_thread.is_alive()
+            ):
                 self.__io_loop = asyncio.new_event_loop()
                 self.__runner_thread = threading.Thread(target=self._runner, daemon=True, name=name)
                 self.__runner_thread.start()
