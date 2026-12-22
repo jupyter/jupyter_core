@@ -317,7 +317,16 @@ def main() -> None:
                         )
                     else:
                         print(
-                            "JUPYTER_NO_CONFIG is not set, so we use the full path list for config"
+                            "JUPYTER_NO_CONFIG is not set, so we search the configured directories"
+                        )
+
+                    if paths.envset("JUPYTER_NO_SYSTEM_CONFIG_PATH"):
+                        print(
+                            "JUPYTER_NO_SYSTEM_CONFIG_PATH is set to a true value, so we skip system-wide config directories"
+                        )
+                    else:
+                        print(
+                            "JUPYTER_NO_SYSTEM_CONFIG_PATH is not set or is false, so we include system-wide config directories (unless JUPYTER_NO_CONFIG is set)"
                         )
 
                     if env.get("JUPYTER_CONFIG_PATH"):

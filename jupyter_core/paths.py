@@ -370,7 +370,10 @@ def jupyter_config_path() -> list[str]:
     If the Python site.ENABLE_USER_SITE variable is True, we also add the
     appropriate Python user site subdirectory to the user-level directories.
 
-    Finally, system-wide directories such as `/usr/local/etc/jupyter` are searched.
+    Finally, system-wide directories such as `/usr/local/etc/jupyter` are searched,
+    unless JUPYTER_NO_SYSTEM_CONFIG_PATH is set to a true value. This does not
+    remove paths supplied by JUPYTER_CONFIG_PATH or user- or environment-level
+    directories, even if they overlap with system-wide directories.
 
 
     .. versionchanged:: 5.8
@@ -408,13 +411,15 @@ def jupyter_config_path() -> list[str]:
             if userdir not in user:
                 user.append(userdir)
 
+    system_config_path = [] if envset("JUPYTER_NO_SYSTEM_CONFIG_PATH") else SYSTEM_CONFIG_PATH
+
     # Windows usually doesn't have a 'system' prefix,
     # so 'system' and 'env' are the same
     # make sure that env can still be preferred in this case
-    if ENV_CONFIG_PATH == SYSTEM_CONFIG_PATH:
+    if system_config_path == ENV_CONFIG_PATH:
         env = ENV_CONFIG_PATH
     else:
-        env = [p for p in ENV_CONFIG_PATH if p not in SYSTEM_CONFIG_PATH]
+        env = [p for p in ENV_CONFIG_PATH if p not in system_config_path]
 
     if prefer_environment_over_user():
         paths.extend(env)
@@ -424,8 +429,8 @@ def jupyter_config_path() -> list[str]:
         paths.extend(env)
 
     # Finally, system path
-    if ENV_CONFIG_PATH != SYSTEM_CONFIG_PATH:
-        paths.extend(SYSTEM_CONFIG_PATH)
+    if system_config_path != ENV_CONFIG_PATH:
+        paths.extend(system_config_path)
     return paths
 
 

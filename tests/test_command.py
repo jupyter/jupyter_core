@@ -31,6 +31,7 @@ def setup_function():
         "JUPYTER_CONFIG_PATH",
         "JUPYTER_DATA_DIR",
         "JUPYTER_NO_CONFIG",
+        "JUPYTER_NO_SYSTEM_CONFIG_PATH",
         "JUPYTER_PATH",
         "JUPYTER_PLATFORM_DIRS",
         "JUPYTER_RUNTIME_DIR",
@@ -133,6 +134,21 @@ def test_paths_debug():
         output = get_jupyter_output(["--paths", "--debug"])
     for v in names:
         assert f"{v} is set" in output
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        (None, "include system-wide config directories"),
+        ("0", "include system-wide config directories"),
+        ("1", "skip system-wide config directories"),
+    ],
+)
+def test_paths_debug_no_system_config(monkeypatch, value, message):
+    if value is not None:
+        monkeypatch.setenv("JUPYTER_NO_SYSTEM_CONFIG_PATH", value)
+
+    assert message in get_jupyter_output(["--paths", "--debug"])
 
 
 def test_subcommand_not_given():
