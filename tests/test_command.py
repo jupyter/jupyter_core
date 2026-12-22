@@ -7,12 +7,13 @@ import os
 import sys
 import sysconfig
 from subprocess import PIPE, CalledProcessError, check_output
+from types import ModuleType
 from unittest.mock import patch
 
 import pytest
 
 from jupyter_core import __version__
-from jupyter_core.command import list_subcommands
+from jupyter_core.command import list_subcommands, main
 from jupyter_core.paths import (
     jupyter_config_dir,
     jupyter_config_path,
@@ -254,3 +255,17 @@ print(sys.argv[0])
 
 def test_version():
     assert isinstance(__version__, str)
+
+
+def test_version_without_module_attribute(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["jupyter", "--version"])
+    monkeypatch.setitem(sys.modules, "IPython", ModuleType("IPython"))
+    monkeypatch.setitem(sys.modules, "ipywidgets", None)
+    main()
+    versions = dict(
+        line.split(":", 1) for line in capsys.readouterr().out.splitlines() if ":" in line
+    )
+    versions = {name.strip(): value.strip() for name, value in versions.items()}
+    assert versions["IPython"] == "unknown"
+    assert versions["ipywidgets"] == "not installed"
+    assert versions["jupyter_core"] == __version__
