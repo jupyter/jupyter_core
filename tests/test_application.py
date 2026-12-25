@@ -186,3 +186,108 @@ def test_async_tornado_app():
     app = AsyncApp.instance()
     assert app._prefer_selector_loop is True
     AsyncTornadoApp.clear_instance()
+
+
+def test_async_app_generate_config(tmp_path):
+    class ConfigApp(JupyterAsyncApp):
+        name = "async-config-test"
+
+        async def start_async(self):
+            pytest.fail("Config generation started the application")
+
+    try:
+        ConfigApp.launch_instance(["--generate-config"], config_dir=str(tmp_path))
+    finally:
+        ConfigApp.clear_instance()
+
+    assert (tmp_path / "async_config_test_config.py").is_file()
+
+
+def test_async_app_dispatches_async_subcommand():
+    calls = []
+
+    class SubApp(JupyterAsyncApp):
+        async def initialize_async(self, argv=None):
+            calls.append(("initialize", argv))
+
+        async def start_async(self):
+            calls.append(("start", self.argv))
+
+    class MainApp(JupyterAsyncApp):
+        subcommands = {"sub": (SubApp, "Run the subcommand")}
+
+        async def start_async(self):
+            pytest.fail("Subcommand dispatch started the parent application")
+
+    try:
+        MainApp.launch_instance(["sub", "arg"])
+    finally:
+        MainApp.clear_instance()
+        SubApp.clear_instance()
+
+    assert calls == [("initialize", ["arg"]), ("start", ["arg"])]
+
+
+def test_async_app_dispatches_sync_subcommand():
+    calls = []
+
+    async def record_start():
+        calls.append("start")
+
+    class SubApp(JupyterApp):
+        def start(self):
+            asyncio.run(record_start())
+
+    class MainApp(JupyterAsyncApp):
+        subcommands = {"sub": (SubApp, "Run the subcommand")}
+
+        async def start_async(self):
+            pytest.fail("Subcommand dispatch started the parent application")
+
+    try:
+        MainApp.launch_instance(["sub"])
+    finally:
+        MainApp.clear_instance()
+        SubApp.clear_instance()
+
+    assert calls == ["start"]
+
+
+def test_async_app_no_start_closes_loop():
+    loops = []
+
+    class StopApp(JupyterAsyncApp):
+        async def initialize_async(self, argv=None):
+            loops.append(asyncio.get_running_loop())
+            raise NoStart
+
+        async def start_async(self):
+            pytest.fail("Application started after NoStart")
+
+    try:
+        StopApp.launch_instance([])
+        assert len(loops) == 1
+        assert loops[0].is_closed()
+    finally:
+        StopApp.clear_instance()
+        for loop in loops:
+            loop.close()
+
+
+def test_async_app_dispatches_external_subcommand(monkeypatch):
+    calls = []
+
+    class MainApp(JupyterAsyncApp):
+        def _find_subcommand(self, name):
+            return name
+
+        async def start_async(self):
+            pytest.fail("Subcommand dispatch started the parent application")
+
+    monkeypatch.setattr(os, "execv", lambda executable, args: calls.append((executable, args)))
+    try:
+        MainApp.launch_instance(["sub", "arg"])
+    finally:
+        MainApp.clear_instance()
+
+    assert calls == [("sub", ["sub", "arg"])]
