@@ -229,9 +229,14 @@ def main() -> None:
     parser = jupyter_parser()
     argv = sys.argv
     subcommand = None
+    subcommand_index = 1
     if "_ARGCOMPLETE" in os.environ:
         argv = _evaluate_argcomplete(parser)
         subcommand = argv[1]
+    elif len(argv) > 2 and argv[1] == "--":
+        # Consume the root option separator, but leave the subcommand's args alone.
+        subcommand_index = 2
+        subcommand = argv[subcommand_index]
     elif len(argv) > 1 and not argv[1].startswith("-"):
         # Don't parse if a subcommand is given
         # Avoids argparse gobbling up args passed to subcommand, such as `-h`.
@@ -399,7 +404,7 @@ def main() -> None:
         sys.exit(str(e))
 
     try:
-        _execvp(command, [command, *argv[2:]])
+        _execvp(command, [command, *argv[subcommand_index + 1 :]])
     except OSError as e:
         sys.exit(f"Error executing Jupyter command {subcommand!r}: {e}")
 

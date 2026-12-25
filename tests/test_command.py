@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
-from jupyter_core import __version__
+from jupyter_core import __version__, command
 from jupyter_core.command import list_subcommands
 from jupyter_core.paths import (
     jupyter_config_dir,
@@ -150,6 +150,21 @@ def test_subcommand_not_found():
         get_jupyter_output("nonexistant-subcommand")
     stderr = excinfo.value.stderr.decode("utf8")
     assert "Jupyter command `jupyter-nonexistant-subcommand` not found." in stderr
+
+
+@pytest.mark.parametrize("separator", [[], ["--"]])
+@pytest.mark.parametrize("subcommand_args", [[], ["--help"], ["--", "example path.ipynb"]])
+def test_subcommand_arguments(monkeypatch, separator, subcommand_args):
+    monkeypatch.setattr(sys, "argv", ["jupyter", *separator, "nbconvert", *subcommand_args])
+    monkeypatch.delenv("_ARGCOMPLETE", raising=False)
+    with (
+        patch.object(command, "_jupyter_abspath", return_value="jupyter-nbconvert") as find,
+        patch.object(command, "_execvp") as run,
+    ):
+        command.main()
+
+    find.assert_called_once_with("nbconvert")
+    run.assert_called_once_with("jupyter-nbconvert", ["jupyter-nbconvert", *subcommand_args])
 
 
 @patch.object(sys, "argv", [__file__, *sys.argv[1:]])
