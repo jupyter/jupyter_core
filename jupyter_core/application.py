@@ -303,19 +303,32 @@ class JupyterAsyncApp(JupyterApp):
         """Run the application in an event loop."""
 
     @classmethod
-    async def _launch_instance(cls, argv: t.Any = None, **kwargs: t.Any) -> None:
+    async def _launch_instance(cls, argv: t.Any = None, **kwargs: t.Any) -> JupyterAsyncApp | None:
         app = cls.instance(**kwargs)
         app.initialize(argv)
+        while not app.subcommand and isinstance(app.subapp, JupyterAsyncApp):
+            app = app.subapp
+            argv = app.argv
+
+        if app._dispatching:
+            return app
+
         await app.initialize_async(argv)
         await app.start_async()
+        return None
 
     @classmethod
     def launch_instance(cls, argv: t.Any = None, **kwargs: t.Any) -> None:
         """Launch an instance of an async Jupyter Application"""
         loop = ensure_event_loop(cls._prefer_selector_loop)
-        coro = cls._launch_instance(argv, **kwargs)
-        loop.run_until_complete(coro)
-        loop.close()
+        try:
+            dispatch_app = loop.run_until_complete(cls._launch_instance(argv, **kwargs))
+            if dispatch_app is not None:
+                dispatch_app.start()
+        except NoStart:
+            pass
+        finally:
+            loop.close()
 
 
 if __name__ == "__main__":
