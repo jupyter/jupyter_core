@@ -61,8 +61,12 @@ def main() -> None:
     environment_data = get_data()
 
     print("$PATH:")
-    for directory in environment_data["path"].split(os.pathsep):
-        print(f"\t{directory}")
+    path = environment_data["path"]
+    if path is None:
+        print("\t(not set)")
+    else:
+        for directory in path.split(os.pathsep):
+            print(f"\t{directory}")
 
     print("\nsys.path:")
     for directory in environment_data["sys_path"]:
