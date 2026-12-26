@@ -486,6 +486,18 @@ def test_is_hidden_invalid(abs_path, abs_root):
         is_hidden(abs_path, abs_root)
 
 
+def test_is_hidden_edge_cases(tmp_path):
+    assert not is_hidden(Path(os.path.abspath(os.sep)))
+    with pytest.raises(ValueError, match="abs"):
+        is_hidden(".")
+    with pytest.raises(ValueError, match="abs"):
+        is_hidden("rel", "rel")
+
+    nonexistent_root = tmp_path / "not_created_yet"
+    child = nonexistent_root / "visible.txt"
+    assert not is_hidden(child, nonexistent_root)
+
+
 @pytest.mark.skipif(
     not (
         sys.platform == "win32"
