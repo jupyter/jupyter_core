@@ -625,6 +625,7 @@ def test_insecure_write_warning():
         issue_insecure_write_warning()
 
 
+@macos
 @pytest.mark.parametrize(
     ("prefix", "expect_homebrew"),
     [

@@ -10,6 +10,9 @@ on:
   schedule:
     - cron: "0 8 * * *"
 
+permissions:
+  contents: read
+
 concurrency:
   group: >-
     ${{ github.workflow }}-
@@ -27,32 +30,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Oldest, newest and newest free-threaded on every OS...
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.12", "3.13", "3.14", "3.14t"]
+        python-version: ["3.10", "3.15", "3.15t"]
+        # ...and every version in between on Ubuntu only.
         include:
-          - os: windows-latest
-            python-version: "3.10"
           - os: ubuntu-latest
             python-version: "3.11"
           - os: ubuntu-latest
-            python-version: "pypy-3.10"
-          - os: macos-latest
-            python-version: "3.10"
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: ubuntu-latest
+            python-version: "3.14"
+          - os: ubuntu-latest
+            python-version: "3.14t"
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
           cache: pip
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
 
       - name: install hatch
         run: |
-          pip install --upgrade pip pipx
-          if [[ "${{ matrix.python-version }}" == "3.8" ]]; then
-            PIPX_HOME=$HOME/.pipx_home
-            mkdir $PIPX_HOME
-          fi
-          pipx install hatch
+          uv tool install hatch --python "$(python -c 'import sys; print(sys.executable)')"
 
       - name: Test
         run: |
@@ -62,7 +71,7 @@ jobs:
           pip install .
           cd $HOME
           jupyter troubleshoot
-      - uses: jupyterlab/maintainer-tools/.github/actions/upload-coverage@v1
+      - uses: jupyterlab/maintainer-tools/.github/actions/upload-coverage@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
 
   coverage:
     runs-on: ubuntu-latest
@@ -70,17 +79,22 @@ jobs:
     needs:
       - build
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/report-coverage@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/report-coverage@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
 
   test_minimum_versions:
     name: Test Minimum Versions
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
           dependency_type: minimum
           python_version: "3.10"
       - name: Run the unit tests
@@ -92,9 +106,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
           dependency_type: pre
       - name: Run the tests
         run: |
@@ -104,8 +121,12 @@ jobs:
     name: Test Docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
       - name: Build API docs
         run: |
           hatch run docs:api
@@ -121,24 +142,32 @@ jobs:
     name: Test Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
       - name: Run Linters
         run: |
           hatch run typing:test
           hatch run lint:build
           hatch run typing:test
-          pipx run interrogate -v .
-          pipx run doc8 --max-line-length=200
+          uvx interrogate -v .
+          uvx doc8 --max-line-length=200
 
   make_sdist:
     name: Make SDist
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
-      - uses: jupyterlab/maintainer-tools/.github/actions/make-sdist@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
+      - uses: jupyterlab/maintainer-tools/.github/actions/make-sdist@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
 
   test_sdist:
     runs-on: ubuntu-latest
@@ -146,21 +175,27 @@ jobs:
     name: Install from SDist and Test
     timeout-minutes: 20
     steps:
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
-      - uses: jupyterlab/maintainer-tools/.github/actions/test-sdist@v1
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
+      - uses: jupyterlab/maintainer-tools/.github/actions/test-sdist@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
 
   check_release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Base Setup
-        uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
+        uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
       - name: Install Dependencies
         run: |
           pip install -e .
       - name: Check Release
-        uses: jupyter-server/jupyter_releaser/.github/actions/check-release@v2
+        uses: jupyter-server/jupyter_releaser/.github/actions/check-release@5c607487b0b2e92907dc1a7eed0ac97aa0a9c482 # v1.12.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -169,9 +204,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@v1
-      - uses: jupyterlab/maintainer-tools/.github/actions/check-links@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
+      - uses: jupyterlab/maintainer-tools/.github/actions/check-links@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
 
   tests_check: # This job does nothing and is only used for the branch protection
     if: always()
@@ -187,6 +226,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Decide whether the needed jobs succeeded or failed
-        uses: re-actors/alls-green@release/v1
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}

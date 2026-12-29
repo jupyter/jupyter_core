@@ -8,11 +8,13 @@ import asyncio
 import contextvars
 import os
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from jupyter_core.utils import (
+    _runner_map,
     deprecation,
     ensure_async,
     ensure_dir_exists,
@@ -116,3 +118,22 @@ def test_event_loop_reused_across_fresh_contexts_in_worker():
     finally:
         first.close()
         second.close()
+
+
+def test_run_sync_recovers_from_dead_runner():
+    """A runner whose background loop died is replaced instead of failing forever."""
+
+    async def f():
+        return 1
+
+    async def main():
+        # called with a running loop, so run_sync uses the background task runner
+        assert run_sync(f)() == 1
+        runner = _runner_map[threading.current_thread().name]
+        loop = runner._TaskRunner__io_loop
+        loop.call_soon_threadsafe(loop.stop)
+        runner._TaskRunner__runner_thread.join(timeout=5)
+        assert loop.is_closed()
+        assert run_sync(f)() == 1
+
+    asyncio.run(main())
