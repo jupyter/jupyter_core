@@ -165,8 +165,8 @@ def migrate_static_custom(src: str, dst: str) -> bool:
     custom_css_empty = True
     if Path(custom_css).is_file():
         with Path.open(custom_css, encoding="utf-8") as f:
-            css = f.read().strip()
-            custom_css_empty = css.startswith("/*") and css.endswith("*/")
+            css = f.read()
+            custom_css_empty = not re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL).strip()
 
     if custom_js_empty:
         log.debug("Ignoring empty %s", custom_js)

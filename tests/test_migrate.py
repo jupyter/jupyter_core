@@ -244,3 +244,15 @@ def test_app_migrate_skip_unwritable_marker(env):
     app.initialize([])
     assert os.listdir(env["JUPYTER_CONFIG_DIR"]) == ["migrated"]
     assert not os.path.exists(env["JUPYTER_DATA_DIR"])
+
+
+@pytest.mark.parametrize("rule", ["", "body { color: blue; }"])
+def test_migrate_css_between_comments(tmp_path, rule):
+    css = f"/* header */\n{rule}\n/* footer */"
+    (tmp_path / "custom.css").write_text(css, encoding="utf-8")
+    dst = tmp_path / "migrated"
+    assert migrate_static_custom(str(tmp_path), str(dst)) == bool(rule)
+    if rule:
+        assert (dst / "custom.css").read_text(encoding="utf-8") == css
+    else:
+        assert not dst.exists()
