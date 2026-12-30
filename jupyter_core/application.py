@@ -192,6 +192,18 @@ class JupyterApp(Application):
         printed on screen. For testing, the suppress_errors option is set
         to False, so errors will make tests fail.
         """
+        if suppress_errors or self.raise_config_file_errors:
+            self._load_jupyter_config()
+            return
+
+        # Traitlets catches errors inside its loader unless this flag is set.
+        self.raise_config_file_errors = True
+        try:
+            self._load_jupyter_config()
+        finally:
+            self.raise_config_file_errors = False
+
+    def _load_jupyter_config(self) -> None:
         self.log.debug("Searching %s for config files", self.config_file_paths)
         base_config = "jupyter_config"
         try:
@@ -219,7 +231,7 @@ class JupyterApp(Application):
         except Exception:
             # Reraise errors for testing purposes, or if set in
             # self.raise_config_file_errors
-            if (not suppress_errors) or self.raise_config_file_errors:
+            if self.raise_config_file_errors:
                 raise
             self.log.warning("Error loading config file: %s", config_file_name, exc_info=True)
 
