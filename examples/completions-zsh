@@ -106,7 +106,7 @@ _jupyter() {
               _arguments "1: :_${subcmd}_cmds" ${(P)sub2cmd} && ret=0
               ;;
             *)
-              _arguments "1: :_${subcmd}_cmds" ${(P)subcmd} && ret=0
+              _arguments '1: :_notebook_cmds_or_files' ${(P)subcmd} && ret=0
               ;;
           esac
           ;;
@@ -179,6 +179,12 @@ _nbextension_cmds() {
     'disable:Disable a notebook extension.'
   )
   _describe -t commands 'nbextension command' commands "$@"
+}
+
+_notebook_cmds_or_files() {
+  _alternative \
+    'commands:notebook command:_notebook_cmds' \
+    'files:notebook file:_files -g "*.ipynb"'
 }
 
 _notebook_cmds() {
