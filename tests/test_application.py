@@ -106,6 +106,16 @@ def test_load_config_no_cwd():
     shutil.rmtree(wd)
 
 
+@pytest.mark.parametrize("filename", ["jupyter_config.py", "dummy_app_config.py"])
+def test_load_config_without_suppression(tmp_path, filename):
+    (tmp_path / filename).write_text("c.DummyApp.m = ", encoding="utf-8")
+    app = DummyApp(config_dir=str(tmp_path), raise_config_file_errors=False)
+    with pytest.raises(SyntaxError):
+        app.load_config_file(suppress_errors=False)
+    assert not app.raise_config_file_errors
+    app.load_config_file()
+
+
 def test_load_bad_config():
     config_dir = mkdtemp()
     os.environ["JUPYTER_CONFIG_PATH"] = str(config_dir)
