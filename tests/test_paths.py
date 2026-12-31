@@ -408,6 +408,28 @@ def test_jupyter_config_path_duplicate_sys_env():
         assert config_path.count(path) == 1
 
 
+@pytest.mark.parametrize(
+    ("relative_prefix", "expected"),
+    [
+        ("env", True),
+        ("env/subdir", True),
+        ("env2", False),
+        ("other/env", False),
+    ],
+)
+def test_conda_prefix_boundaries(tmp_path, relative_prefix, expected):
+    """Only the active environment and paths inside it should take precedence."""
+    prefix = str(tmp_path / relative_prefix)
+    with (
+        patch.dict(os.environ, CONDA_PREFIX=str(tmp_path / "env"), CONDA_DEFAULT_ENV="env"),
+        patch.object(sys, "prefix", prefix),
+        patch.object(sys, "base_prefix", prefix),
+        patch.object(paths, "_do_i_own", return_value=True),
+    ):
+        os.environ.pop("JUPYTER_PREFER_ENV_PATH", None)
+        assert prefer_environment_over_user() is expected
+
+
 def test_prefer_environment_over_user():
     with prefer_env:
         assert prefer_environment_over_user() is True

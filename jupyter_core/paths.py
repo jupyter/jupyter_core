@@ -116,8 +116,8 @@ def prefer_environment_over_user() -> bool:
 
     # If sys.prefix indicates Python comes from a conda/mamba environment that is not the root environment, default to True
     if (
-        "CONDA_PREFIX" in os.environ
-        and sys.prefix.startswith(os.environ["CONDA_PREFIX"])
+        os.environ.get("CONDA_PREFIX")
+        and Path(sys.prefix).is_relative_to(os.environ["CONDA_PREFIX"])
         and os.environ.get("CONDA_DEFAULT_ENV", "base") != "base"
         and _do_i_own(sys.prefix)
     ):
