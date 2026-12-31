@@ -408,6 +408,19 @@ def test_jupyter_config_path_duplicate_sys_env():
         assert config_path.count(path) == 1
 
 
+def test_conda_sibling_prefix(tmp_path):
+    """An environment named env2 is not inside env."""
+    prefix = str(tmp_path / "env2")
+    with (
+        patch.dict(os.environ, CONDA_PREFIX=str(tmp_path / "env"), CONDA_DEFAULT_ENV="env"),
+        patch.object(sys, "prefix", prefix),
+        patch.object(sys, "base_prefix", prefix),
+        patch.object(paths, "_do_i_own", return_value=True),
+    ):
+        os.environ.pop("JUPYTER_PREFER_ENV_PATH", None)
+        assert not prefer_environment_over_user()
+
+
 def test_prefer_environment_over_user():
     with prefer_env:
         assert prefer_environment_over_user() is True
