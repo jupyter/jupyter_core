@@ -244,6 +244,8 @@ else:  # noqa: PLR5501
 
 ENV_JUPYTER_PATH: list[str] = [str(Path(sys.prefix, "share", "jupyter"))]
 
+ENABLE_USER_PATHS: bool = True
+
 
 def jupyter_path(*subdirs: str) -> list[str]:
     """Return a list of directories to search for data files.
@@ -264,6 +266,9 @@ def jupyter_path(*subdirs: str) -> list[str]:
     If Jupyter detects that you are in a virtualenv or conda environment,
     environment paths are also preferred to user paths,
     otherwise user paths are preferred to environment paths.
+
+    If ``ENABLE_USER_PATHS`` is False, user-level directories (including the Python
+    user site subdirectory) are excluded from the returned list.
 
     If the Python site.ENABLE_USER_SITE variable is True, we also add the
     appropriate Python user site subdirectory to the user-level directories.
@@ -295,17 +300,19 @@ def jupyter_path(*subdirs: str) -> list[str]:
         paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_PATH"].split(os.pathsep))
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
-    user = [jupyter_data_dir()]
-    if site.ENABLE_USER_SITE:
-        # Check if site.getuserbase() exists to be compatible with virtualenv,
-        # which often does not have this method.
-        userbase: str | None
-        userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
+    user: list[str] = []
+    if ENABLE_USER_PATHS:
+        user.append(jupyter_data_dir())
+        if site.ENABLE_USER_SITE:
+            # Check if site.getuserbase() exists to be compatible with virtualenv,
+            # which often does not have this method.
+            userbase: str | None
+            userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
 
-        if userbase:
-            userdir = str(Path(userbase, "share", "jupyter"))
-            if userdir not in user:
-                user.append(userdir)
+            if userbase:
+                userdir = str(Path(userbase, "share", "jupyter"))
+                if userdir not in user:
+                    user.append(userdir)
 
     # Windows usually doesn't have a 'system' prefix,
     # so 'system' and 'env' are the same
@@ -367,6 +374,9 @@ def jupyter_config_path() -> list[str]:
     environment-level directories will have priority over user-level
     directories.
 
+    If ``ENABLE_USER_PATHS`` is False, user-level directories (including the Python
+    user site subdirectory) are excluded from the returned list.
+
     If the Python site.ENABLE_USER_SITE variable is True, we also add the
     appropriate Python user site subdirectory to the user-level directories.
 
@@ -396,17 +406,19 @@ def jupyter_config_path() -> list[str]:
         paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_CONFIG_PATH"].split(os.pathsep))
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
-    user = [jupyter_config_dir()]
-    if site.ENABLE_USER_SITE:
-        userbase: str | None
-        # Check if site.getuserbase() exists to be compatible with virtualenv,
-        # which often does not have this method.
-        userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
+    user: list[str] = []
+    if ENABLE_USER_PATHS:
+        user.append(jupyter_config_dir())
+        if site.ENABLE_USER_SITE:
+            userbase: str | None
+            # Check if site.getuserbase() exists to be compatible with virtualenv,
+            # which often does not have this method.
+            userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
 
-        if userbase:
-            userdir = str(Path(userbase, "etc", "jupyter"))
-            if userdir not in user:
-                user.append(userdir)
+            if userbase:
+                userdir = str(Path(userbase, "etc", "jupyter"))
+                if userdir not in user:
+                    user.append(userdir)
 
     # Windows usually doesn't have a 'system' prefix,
     # so 'system' and 'env' are the same

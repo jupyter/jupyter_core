@@ -344,6 +344,36 @@ def test_jupyter_path_subdir():
         assert p.endswith(pjoin("", "sub1", "sub2"))
 
 
+def test_jupyter_path_disable_user_paths():
+    assert paths.ENABLE_USER_PATHS is True
+    user_site_dir = os.path.join(site.getuserbase(), "share", "jupyter")
+
+    for pref in (prefer_user, prefer_env):
+        with (
+            pref,
+            patch.object(paths, "ENABLE_USER_PATHS", False),
+            patch.object(site, "ENABLE_USER_SITE", True),
+            patch.object(paths, "SYSTEM_JUPYTER_PATH", ["system_path"]),
+        ):
+            path = jupyter_path()
+            assert jupyter_data_dir() not in path
+            assert user_site_dir not in path
+            assert path == [paths.ENV_JUPYTER_PATH[0], "system_path"]
+            assert jupyter_path("kernels") == [
+                pjoin(paths.ENV_JUPYTER_PATH[0], "kernels"),
+                pjoin("system_path", "kernels"),
+            ]
+
+    explicit = pjoin("custom", "data")
+    with (
+        patch.object(paths, "ENABLE_USER_PATHS", False),
+        patch.dict("os.environ", {"JUPYTER_PATH": explicit}),
+    ):
+        path = jupyter_path()
+        assert path[0] == explicit
+        assert jupyter_data_dir() not in path
+
+
 def test_jupyter_config_path():
     with patch.object(site, "ENABLE_USER_SITE", True):
         path = jupyter_config_path()
@@ -406,6 +436,31 @@ def test_jupyter_config_path_duplicate_sys_env():
         config_path = jupyter_config_path()
     for path in paths.ENV_CONFIG_PATH:
         assert config_path.count(path) == 1
+
+
+def test_jupyter_config_path_disable_user_paths():
+    user_site_dir = os.path.join(site.getuserbase(), "etc", "jupyter")
+
+    for pref in (prefer_user, prefer_env):
+        with (
+            pref,
+            patch.object(paths, "ENABLE_USER_PATHS", False),
+            patch.object(site, "ENABLE_USER_SITE", True),
+            patch.object(paths, "SYSTEM_CONFIG_PATH", ["system_config"]),
+        ):
+            path = jupyter_config_path()
+            assert jupyter_config_dir() not in path
+            assert user_site_dir not in path
+            assert path == [paths.ENV_CONFIG_PATH[0], "system_config"]
+
+    explicit = pjoin("custom", "config")
+    with (
+        patch.object(paths, "ENABLE_USER_PATHS", False),
+        patch.dict("os.environ", {"JUPYTER_CONFIG_PATH": explicit}),
+    ):
+        path = jupyter_config_path()
+        assert path[0] == explicit
+        assert jupyter_config_dir() not in path
 
 
 def test_prefer_environment_over_user():
