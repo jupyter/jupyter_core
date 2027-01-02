@@ -332,6 +332,22 @@ def test_jupyter_path_env():
     assert path[:2] == [pjoin("foo", "bar"), pjoin("bar", "baz")]
 
 
+def test_jupyter_path_env_empty_segments_and_root():
+    path_env = os.pathsep.join(["", pjoin("foo", "bar"), "", os.sep, ""])
+    with patch.dict("os.environ", {"JUPYTER_PATH": path_env}):
+        path = jupyter_path()
+    assert path[:2] == [pjoin("foo", "bar"), os.sep]
+    assert "" not in path
+
+
+def test_jupyter_config_path_env_empty_segments_and_root():
+    path_env = os.pathsep.join(["", pjoin("foo", "bar"), "", os.sep, ""])
+    with patch.dict("os.environ", {"JUPYTER_CONFIG_PATH": path_env}):
+        path = jupyter_config_path()
+    assert path[:2] == [pjoin("foo", "bar"), os.sep]
+    assert "" not in path
+
+
 def test_jupyter_path_sys_prefix():
     with patch.object(paths, "ENV_JUPYTER_PATH", ["sys_prefix"]):
         path = jupyter_path()

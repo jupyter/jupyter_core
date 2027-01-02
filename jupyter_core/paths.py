@@ -292,7 +292,9 @@ def jupyter_path(*subdirs: str) -> list[str]:
 
     # highest priority is explicit environment variable
     if os.environ.get("JUPYTER_PATH"):
-        paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_PATH"].split(os.pathsep))
+        paths.extend(
+            p.rstrip(os.sep) or os.sep for p in os.environ["JUPYTER_PATH"].split(os.pathsep) if p
+        )
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
     user = [jupyter_data_dir()]
@@ -393,7 +395,11 @@ def jupyter_config_path() -> list[str]:
 
     # highest priority is explicit environment variable
     if os.environ.get("JUPYTER_CONFIG_PATH"):
-        paths.extend(p.rstrip(os.sep) for p in os.environ["JUPYTER_CONFIG_PATH"].split(os.pathsep))
+        paths.extend(
+            p.rstrip(os.sep) or os.sep
+            for p in os.environ["JUPYTER_CONFIG_PATH"].split(os.pathsep)
+            if p
+        )
 
     # Next is environment or user, depending on the JUPYTER_PREFER_ENV_PATH flag
     user = [jupyter_config_dir()]
